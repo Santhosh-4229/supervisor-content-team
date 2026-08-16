@@ -1,0 +1,57 @@
+"""Wire the supervisor and specialists into a LangGraph StateGraph."""
+
+from langgraph.graph import END, START, StateGraph
+
+from src.agents import (
+    editor_node,
+    researcher_node,
+    seo_node,
+    writer_node,
+)
+from src.state import ContentState
+from src.supervisor import route_decision, supervisor_node
+
+
+# Specialist node names.
+WORKERS = [
+    "researcher",
+    "writer",
+    "editor",
+    "seo",
+]
+
+
+def build_graph():
+    """Construct and compile the supervisor content-team graph."""
+
+    graph = StateGraph(ContentState)
+
+    # Register nodes.
+    graph.add_node("supervisor", supervisor_node)
+    graph.add_node("researcher", researcher_node)
+    graph.add_node("writer", writer_node)
+    graph.add_node("editor", editor_node)
+    graph.add_node("seo", seo_node)
+
+    # Workflow starts at the supervisor.
+    graph.add_edge(START, "supervisor")
+
+    # Supervisor decision → appropriate worker or END.
+    routing = {
+        name: name
+        for name in WORKERS
+    }
+
+    routing["FINISH"] = END
+
+    graph.add_conditional_edges(
+        "supervisor",
+        route_decision,
+        routing,
+    )
+
+    # Every worker returns control to the supervisor.
+    for name in WORKERS:
+        graph.add_edge(name, "supervisor")
+
+    return graph.compile()
